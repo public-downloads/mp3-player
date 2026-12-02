@@ -37,20 +37,27 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none!important}
   html,body{margin:0;height:100%}
+  /* Settings › Size: zoom scales everything; the songs, the player bar and the panels can each be scaled
+     again on top. Zoom also scales viewport units and the safe-area insets, so those are divided back. */
+  :root{--z:1;--z-list:1;--z-bar:1;--z-panel:1}
+  html{zoom:var(--z)}
+  #split{zoom:var(--z-list)}  /* #split: body gets the class split too */
+  footer{zoom:var(--z-bar)}
+  .sheet .panel{zoom:var(--z-panel)}
   body{
     background:var(--ink);
     color:var(--text);
     font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;
     display:flex;flex-direction:column;
-    height:100dvh;overflow:hidden;overscroll-behavior:none;
-    padding-top:env(safe-area-inset-top);
+    height:calc(100dvh / var(--z));overflow:hidden;overscroll-behavior:none;
+    padding-top:calc(env(safe-area-inset-top) / var(--z));
     -webkit-user-select:none;user-select:none;
   }
   button{font:inherit;color:inherit;cursor:pointer}
 
   header{padding:16px 18px 10px;flex:none}
-  .top{display:flex;align-items:center;gap:8px}
-  h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em;flex:1}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}  /* wraps when zoomed in on a phone */
+  h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em;flex:1 1 70px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .sub{margin:4px 0 0;font-size:13px;color:var(--dim);line-height:1.5}
   .pill{font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
   .pill.ok{color:var(--live);border-color:var(--okline)}
@@ -94,7 +101,7 @@
   input.tab.rename{font:inherit;font-size:16px;color:var(--text);background:var(--panel);border-color:var(--live);outline:none;
                    width:12em;padding:6px 14px;-webkit-user-select:text;user-select:text}
 
-  .plbar{display:flex;align-items:center;gap:8px;padding:0 18px 10px;flex:none;font-size:12px;color:var(--dim)}
+  .plbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 18px 10px;flex:none;font-size:12px;color:var(--dim)}
   /* tapping the playlist's size opens its About sheet */
   #plinfo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;
           background:none;border:0;padding:6px 0;text-align:left;font-size:12px;color:var(--dim)}
@@ -157,7 +164,12 @@
                     linear-gradient(140deg,hsl(var(--h) 32% 28%),hsl(calc(var(--h) + 50) 30% 15%))}
 
   /* the covers view of a playlist */
-  #list.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px 12px;padding:4px 18px 16px;align-content:start}
+  #list.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile,140px),100%),1fr));gap:18px 12px;padding:4px 18px 16px;align-content:start}
+  /* the covers view's size: a slim row of − slider + over the grid (Ctrl+wheel and pinching change it too) */
+  .czoom{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 18px 8px;flex:none}
+  .czoom button{flex:none;display:grid;place-items:center;width:24px;height:24px;padding:0;border:1px solid var(--line);
+                border-radius:50%;background:var(--panel);color:var(--dim);font-size:15px;line-height:1}
+  .czoom input[type=range]{width:min(200px,50%);margin:0}
   #list.covers li{display:block;position:relative;min-width:0;padding:0;border:0;font-size:14px;cursor:pointer;-webkit-touch-callout:none}
   #list.covers li.on{background:none}
   #list.covers li .t{display:block;margin-top:8px}
@@ -177,45 +189,318 @@
   #list.covers .rm{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;font-size:20px;line-height:1;
     background:rgba(var(--ink-rgb),.82);border:1px solid var(--line)}
 
-  footer{
-    flex:none;
-    background:rgba(var(--ink-rgb),.94);
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    border-top:1px solid var(--line);
-    padding:12px 18px calc(12px + env(safe-area-inset-bottom));
-  }
-  .nowrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-  /* the song playing; tapping it opens its details */
-  .now{flex:1;min-width:0;display:block;background:none;border:0;padding:0;text-align:left;font-size:14px;color:var(--dim)}
-  .now>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .now b{color:var(--text);font-weight:500}
-  .now small{margin-top:2px;font-size:11px}
-  .now small:empty{display:none}
+  /* DJ mode (#dj in the player bar): Deck A | mixer | Deck B; on narrow screens one deck at a time */
+  .dj{margin-bottom:10px}
+  .djhead{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}
+  .djhead b{flex:1}
+  #djTabs{display:none}
+  .djdecks{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,190px) minmax(0,1fr);gap:10px;align-items:start}
+  .deck{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  .deck.air{border-color:var(--okline)}
+  .deck.drop{border-color:var(--live);background:var(--livebg)}
+  .dk-top{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:4px}
+  .dk-l{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--press);color:var(--live);font-size:12px}
+  .dk-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+  .deck.has .dk-name{color:var(--text)}
+  .dk-time{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between}
+  .dk-seekw{position:relative;margin-bottom:6px;--wh:34px}
+  .dk-seekw input{margin:0}
+  .wave.on .dk-mark{height:100%;width:2px;opacity:.9}
+  .dk-bk{flex:none;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .dk-btns .dk-mix{padding:6px 10px;font-size:12px}
+  .dk-mark{position:absolute;top:0;width:2px;height:6px;margin-left:-1px;background:var(--hot);pointer-events:none}
+  .dk-btns{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .dk-btns button:not(.chip){flex:1;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 0;font-size:14px}
+  .dk-btns button:not(.chip):active{background:var(--press)}
+  .dk-play.on{border-color:var(--live)!important;color:var(--live)}
+  .dj .chip[aria-pressed=true]{border-color:var(--live);color:var(--live)}
+  .dk-sl{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim)}
+  .dk-sl>span{flex:none;width:36px}
+  .dk-sl input{flex:1;min-width:0;margin:0}
+  .dk-sl output{flex:none;width:44px;text-align:right;font-variant-numeric:tabular-nums}
+  .dk-sl .chip{padding:3px 8px;font-size:11px}
+  .mixer{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding-top:30px}
+  .mixer #djCurve{align-self:center}
+  .mxab{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+  #djXf{margin:0}
+  #djSinkRow select{flex:1;min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 8px;font:inherit;font-size:14px}
+  body:not(.wide) #djTabs{display:flex}
+  body:not(.wide) .djdecks{grid-template-columns:minmax(0,1fr)}
+  body:not(.wide) .deck:not(.sel){display:none}
+  body:not(.wide) .mixer{padding-top:0;order:2}
+  /* cue points: the marks over the seek bar (cut-off parts dimmed, the loop, cue points to tap) and the Cue row */
+  .cuemarks{position:absolute;inset:0;pointer-events:none}
+  .cuemarks>*{position:absolute;top:0;bottom:0}
+  .cm-cut{box-sizing:border-box;background:rgba(var(--ink-rgb),.72);border:0 solid var(--live)}
+  .cm-cut.s{border-right-width:2px} .cm-cut.e{border-left-width:2px}
+  .cm-loop{box-sizing:border-box;border:solid var(--dim);border-width:0 2px;background:rgba(127,127,127,.12)}
+  .cm-loop.on{border-color:var(--hot);background:color-mix(in srgb,var(--hot) 16%,transparent)}
+  .cm-a{width:2px;margin-left:-1px;background:var(--hot)}
+  .cm-pt{bottom:auto;width:24px;height:55%;min-height:12px;margin-left:-12px;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer}
+  .cm-pt::before{content:"";position:absolute;left:11px;top:0;width:2px;height:calc(var(--wh,30px) - 2px);background:var(--live);pointer-events:none}
+  .cm-pt::after{content:"";position:absolute;left:6px;top:0;width:12px;height:8px;background:var(--live);clip-path:polygon(0 0,100% 0,50% 100%)}
+  .wave:not(.on) .cm-pt::before{height:100%}
+  .cuelist{list-style:none;margin:0 0 4px;padding:0}
+  .cuelist li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+  .cuelist .cl-at{min-width:68px;font-variant-numeric:tabular-nums}
+  .cuelist .cl-at:disabled{opacity:.7}
+  .cuelist .cl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;text-align:left;background:none;border:0;padding:0;color:var(--text)}
   input[type=range]{width:100%;accent-color:var(--live);margin:0 0 8px}
-  .row{display:flex;align-items:center;gap:8px}
-  .row button{
-    flex:1;background:var(--panel);
-    border:1px solid var(--line);border-radius:10px;
-    padding:12px 0;font-size:15px;
-  }
-  .row button:active{background:var(--press)}
-  .row button.act{border-color:var(--live);color:var(--live)}
-  .time{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;margin-bottom:2px}
+  /* the seek bars: with a waveform (.on) the slider's track is see-through over the canvas behind it,
+     and its thumb a thin line; the part played is drawn in the theme's colour */
+  .wave{position:relative}
+  .wave>input{margin:0;display:block}
+  .wave>canvas{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .wave.on{height:var(--wh,30px)}
+  .wave.on>canvas{display:block}
+  .wave.on>input{position:relative;height:100%;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+  .wave.on>input::-webkit-slider-runnable-track{height:100%;background:transparent;border:0}
+  .wave.on>input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:3px;height:var(--wh,30px);border-radius:2px;background:var(--text);box-shadow:0 0 0 1px var(--ink)}
+  .wave.on>input::-moz-range-track{height:100%;background:transparent;border:0}
+  .wave.on>input::-moz-range-thumb{width:3px;height:var(--wh,30px);border:0;border-radius:2px;background:var(--text)}
+  .wave.on>input:focus-visible{outline:2px solid var(--live);outline-offset:2px}
+  /* tempo and key: the bar over the songs, the badge in each row, the vibe sheet's fields, the mix list */
+  .bkbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:0 18px 10px;flex:none;font-size:13px;color:var(--dim)}
+  .bkf{display:inline-flex;align-items:center;gap:6px}
+  .bkbar input,.bkbar select,.bkedit input,.bkedit select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 7px;font:inherit;font-size:13px;min-width:0}
+  .bkbar input{width:62px}
+  .bkbar .chip{padding:4px 10px;font-size:12px}
+  #bkCount{margin-left:auto}
+  :is(#list,#sideList) li .bk{flex:none;background:none;border:0;padding:10px 0 10px 10px;margin:-10px 0;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+  :is(#list,#sideList) li .bk:empty{display:none}
+  :is(#list,#sideList) li .bk.set{color:var(--text)}
+  .bkedit{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px;font-size:14px}
+  .bkrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .bkedit input{width:84px}
+  .bkedit select{max-width:100%}
+  #vbNote{margin-top:8px}
+  #vbReset{margin-top:8px}
+  #vbTap.act{border-color:var(--live);color:var(--live)}
+  .mixlist{list-style:none;margin:10px 0 0;padding:0}
+  .mixlist li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+  .mixlist .mx-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;background:none;border:0;padding:0;text-align:left;font:inherit;color:var(--text)}
+  .mixlist .mx-t b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mixlist .mx-t small{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mixlist .mx-bk{flex:none;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;text-align:right}
+  .mixlist .mx-bk i{display:block;font-style:normal;color:var(--live)}
+  .mixlist .chip{flex:none;padding:5px 10px;font-size:12px}
 
-  /* the volume of everything; the speaker mutes */
-  .vol{display:flex;align-items:center;gap:12px;margin:0 0 12px}
-  .has-music .vol{margin:12px 0 0}
-  .vol input[type=range]{flex:1;min-width:0;margin:0}
-  .vol .chip.icon{border:0;background:none;color:var(--dim)}
-  .vol[data-l="0"] .w1,.vol[data-l="0"] .w2,.vol[data-l="1"] .w2,.vol:not([data-l="0"]) .mx{display:none}
-  .amb{display:flex;align-items:center;gap:14px}
-  .has-music .amb{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   .ambname{flex:none;max-width:38%;background:none;border:0;padding:2px 0;text-align:left;display:flex;flex-direction:column;line-height:1.3}
   .ambname span{font-size:11px;color:var(--dim)}
   .ambname b{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ambname b::after{content:" ›";color:var(--dim)}
   .ambname.busy b{animation:pulse 1s ease-in-out infinite}
   .amb input[type=range]{flex:1;min-width:0;margin:0}
+  .ambname svg{display:none;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .amb.on .ambname svg{color:var(--live)}
+  /* Settings › Ambience. app.js (placeAmb) moves #amb and sets one class on body: amb-full (its own row in the
+     player, on a narrow screen), amb-slim (slim, beside the volume: the dock, the compact player, full screen),
+     amb-side (a slim column beside the songs, wide screens only) or amb-sheet (only inside the ambience sheet). */
+  body:is(.amb-slim,.amb-side) .ambname{flex-direction:row;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;background:var(--panel)}
+  body.amb-slim .ambname{max-width:45%;padding:3px 10px 3px 7px}
+  body:is(.amb-slim,.amb-side) .ambname span{display:none}
+  body:is(.amb-slim,.amb-side) .ambname svg{display:block}
+  body.amb-slim .ambname b{font-size:12px}
+  body.amb-slim .ambname b::after{content:none}
+  .amb.on .ambname{border-color:var(--okline)}
+  body:is(.amb-slim,.amb-side) .switch{width:38px;height:22px}
+  body:is(.amb-slim,.amb-side) .switch::after{top:2px;left:2px;width:16px;height:16px}
+  body:is(.amb-slim,.amb-side) .switch[aria-checked=true]::after{transform:translateX(16px)}
+  body.amb-slim .amb{gap:10px}
+  body.wide.amb-slim footer .ambname{max-width:150px}
+  body.wide.amb-slim footer .amb input[type=range]{flex:none;width:90px}
+  /* the column sits in #split, so it takes the player bar's size rather than the songs' */
+  body.amb-side .amb{flex:none;order:2;flex-direction:column;gap:12px;width:60px;margin:0;padding:14px 0;
+    border-left:1px solid var(--line);zoom:calc(var(--z-bar) / var(--z-list))}
+  body.amb-side .ambname{flex-direction:column;max-width:none;min-height:0;padding:8px 0 10px;width:36px;gap:8px}
+  body.amb-side .ambname b{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;max-height:110px}
+  body.amb-side .ambname b::after{content:none}
+  body.amb-side .amb input[type=range]{flex:0 1 220px;min-height:60px;width:28px;writing-mode:vertical-lr;direction:rtl}
+  /* ---- the player (#foot). app.js (placeAmb, "the player bar") sets on body one of bar-full / bar-compact /
+     bar-hidden, plus bar-slim (compact, and the hidden one while it's brought up: bar-open) and bar-top (the dock
+     under the header). body.wide gets the dock: the song on the left, Back / Play / Next / Shuffle over the
+     waveform in the middle, the tools and the levels on the right. Narrower, the song, the waveform and the
+     buttons, with the tools and the levels behind ⋯ (footer.more). Full screen and DJ mode are always bar-full.
+     #music is display:contents, so its parts are laid out by the footer itself. ---- */
+  footer{position:relative;flex:none;display:flex;flex-direction:column;gap:10px;
+    background:rgba(var(--ink-rgb),.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom) / (var(--z) * var(--z-bar)));
+    --pb-art:46px;--pb-btn:38px;--pb-play:50px;--wh:30px}
+  #music{display:contents}
+  /* the song: its cover (full screen), its title and artist (its details), and ⋯ on narrow screens */
+  .pb-song{display:flex;align-items:center;gap:12px;min-width:0}
+  .pb-art{flex:none;width:var(--pb-art);height:var(--pb-art);padding:0;border:0;border-radius:8px;cursor:pointer}
+  .now{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;background:none;border:0;padding:0;text-align:left;font-size:13px;color:var(--dim)}
+  .now>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .now b{color:var(--text);font-weight:600;font-size:14px}
+  .now b:hover{text-decoration:underline}
+  .now small{font-size:11px;opacity:.85}
+  .now :empty,.now small{display:none}
+  .pb-more{flex:none;border-color:transparent;background:none;position:relative}
+  .pb-more svg{fill:currentColor;stroke:none}
+  .pb-more[aria-expanded=true]{background:var(--press)}
+  .pb-more.act{border-color:transparent;color:var(--text)}
+  .pb-more.act::after{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--live)}
+  /* the buttons and the waveform, between their times */
+  .pb-mid{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .pb-seek{order:-1;display:flex;align-items:center;gap:10px;min-width:0}
+  .pb-t{flex:none;min-width:36px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+  #cur{text-align:right}
+  #seekw{flex:1;min-width:0}
+  .row{display:flex;align-items:center;justify-content:center;gap:clamp(8px,4vw,22px)}
+  .row button,.pb-gap{flex:none;width:var(--pb-btn);height:var(--pb-btn)}
+  .row button{display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:var(--text);font-size:0;position:relative}
+  .row button::before{content:"";width:20px;height:20px;background:currentColor;
+    -webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+  .row button:hover{background:var(--panel)}
+  .row button:active{background:var(--press)}
+  #play,#vizPlay{width:var(--pb-play);height:var(--pb-play);background:var(--live);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+  #play:hover,#vizPlay:hover{background:var(--live);filter:brightness(1.08)}
+  #play::before,#vizPlay::before{width:calc(var(--pb-play) * .44);height:calc(var(--pb-play) * .44)}
+  #shuf{color:var(--dim)}
+  #shuf::before{width:18px;height:18px}
+  #shuf.act{color:var(--live)}
+  #shuf.act::after{content:"";position:absolute;bottom:3px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+  #prev,#vizPrev{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 5v14M19 5.5L9 12l10 6.5z' stroke='%23000' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")}
+  #next,#vizNext{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M18 5v14M5 5.5L15 12 5 18.5z' stroke='%23000' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")}
+  #play,#vizPlay{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.5 4.5v15L19.5 12z' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  #play.playing,#vizPlay.playing{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 5h4v14h-4zM13.5 5h4v14h-4z'/%3E%3C/svg%3E")}
+  #shuf{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h3c4.5 0 6.5 10 11 10h3.5M3 17h3c1.7 0 3-1.4 4-3.2M13.6 10c1-1.7 2.2-3 3.9-3h3M18 4l3 3-3 3M18 14l3 3-3 3'/%3E%3C/svg%3E")}
+  /* the tools: Tempo and Cue show their state (+8.0 %, Loop) and open their panels; EQ, Mix, Up next, full screen */
+  .pb-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+  .pb-tools .chip{height:32px;padding:0 12px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .pb-tools .chip.icon{width:32px;padding:0}
+  .pb-tools .chip[aria-expanded=true]{background:var(--press);border-color:var(--line2)}
+  .pb-tools .chip.act,.pb-tools .chip.act[aria-expanded=true]{border-color:var(--live);color:var(--live)}
+  #cueOpen.looping{border-color:var(--hot);color:var(--hot)}
+  /* the levels: the volume, and the ambience when it's in the player */
+  .pb-levels{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .pb-levels:empty{display:none}
+  .vol{display:flex;align-items:center;gap:8px;min-width:0}
+  .vol input[type=range]{flex:1;min-width:0;margin:0}
+  .vol .chip.icon{border:0;background:none;color:var(--dim)}
+  .vol[data-l="0"] .w1,.vol[data-l="0"] .w2,.vol[data-l="1"] .w2,.vol:not([data-l="0"]) .mx{display:none}
+  .amb{display:flex;align-items:center;gap:14px}
+  /* the Tempo and Cue panels: above the player (below it when it's at the top), at its right on a wide screen */
+  .pop{position:absolute;z-index:6;bottom:calc(100% + 8px);left:10px;right:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+    padding:12px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--raise);box-shadow:var(--shadow);
+    font-size:12px;color:var(--dim)}
+  .pop>span{font-size:13px;font-weight:600;color:var(--text)}
+  .pop .chip{height:32px;padding:0 12px;font-size:12px}
+  body.bar-top .pop{bottom:auto;top:calc(100% + 8px)}
+  #tempoOut{font-size:13px;color:var(--live);font-variant-numeric:tabular-nums}
+  #tempoBpm{font-variant-numeric:tabular-nums}
+  #tempoBpm:empty{display:none}
+  #tempoZero{margin-left:auto}
+  #tempoLock[aria-pressed=true]{border-color:var(--live);color:var(--live)}
+  #tempo{order:5;flex:1 1 100%;margin:6px 0 0}
+  .pop-scale{order:6;flex:1 1 100%;display:flex;justify-content:space-between;margin-top:-4px;font-style:normal;font-size:10px}
+  .pop-scale b{font-weight:400}
+  .cuebar>span{flex:1 1 100%}
+  .cuebar .chip{flex:1 1 calc(50% - 4px);height:auto;min-height:34px;padding:6px 10px}
+  .cuebar .chip.icon{flex:none;width:34px;height:34px;font-size:16px}
+  .cuebar .chip:disabled{opacity:.45}
+  .cuebar .chip.on{border-color:var(--hot);color:var(--hot)}
+  #cueReset{order:1} #cueLoop{order:2;flex:1 1 calc(100% - 42px)} #cueLoopX{order:3}  /* the loop on a row of its own, its × beside it */
+  /* DJ mode: the decks have their own buttons, seek bars, tempo and cue points; the song, EQ, Mix and the rest stay */
+  body.dj .pb-mid,body.dj #tempoOpen,body.dj #cueOpen,body.dj .pop{display:none}
+
+  /* narrow: ⋯ opens the tools and the levels; the full screen shows them all */
+  body:not(.wide) .pb-tools{justify-content:center}
+  body:not(.wide):not(.full) footer.has-music:not(.more) :is(.pb-tools,.pb-levels){display:none}
+  body:not(.wide) footer.has-music .pb-levels{padding-top:10px;border-top:1px solid var(--line)}
+  body.wide .pb-more,body.full .pb-more{display:none}
+  body.full:not(.wide) .pb-song{display:none}
+  body.full{--wh:44px}
+
+  /* wide: the dock */
+  body.wide footer{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2.6fr) minmax(max-content,1fr);
+    grid-template-areas:"dj dj dj" "song mid tools" "song mid levels";column-gap:32px;row-gap:0;align-items:center;
+    padding:10px 22px calc(10px + env(safe-area-inset-bottom) / (var(--z) * var(--z-bar)));
+    --pb-art:58px;--pb-btn:36px;--pb-play:44px;--wh:32px}
+  body.wide #dj{grid-area:dj;margin-bottom:12px}
+  body.wide .pb-song{grid-area:song}
+  body.wide .now small:not(:empty){display:block}
+  body.wide .pb-mid{grid-area:mid;justify-self:center;width:100%;max-width:1200px;gap:4px}
+  body.wide .pb-seek{order:0}
+  body.wide .row{gap:14px}
+  body.wide .pb-tools{grid-area:tools;justify-self:end;align-self:end;flex-wrap:nowrap}
+  body.wide .pb-levels{grid-area:levels;justify-self:end;align-self:start;flex-direction:row;align-items:center;gap:18px;margin-top:8px}
+  body.wide footer:not(.has-music) .pb-levels{margin-top:0}
+  body.wide .vol input[type=range]{flex:none;width:120px}
+  body.wide .pop{left:auto;right:22px;width:340px;max-width:calc(100% - 44px)}
+  body.wide .cuebar{width:300px}
+  body.wide.full footer{--wh:44px}
+  /* a narrower window (app.js fitWide, by the player's own width, zoom included): smaller sliders; narrower
+     still, the song and the tools above, the buttons and the waveform beside the levels */
+  body.wide.dock-m .vol input[type=range]{width:84px}
+  body.wide.dock-m.amb-slim footer .amb input[type=range]{width:64px}
+  body.wide.dock-m.amb-slim footer .ambname{max-width:110px}
+  body.wide.dock-s footer{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"dj dj" "song tools" "mid levels";row-gap:6px;column-gap:20px}
+  body.wide.dock-s .pb-tools{align-self:center}
+  body.wide.dock-s .pb-levels{align-self:end;margin:0 0 2px}
+  body.wide.dock-s .now small{display:none!important}
+  /* compact: the same, slimmer */
+  body.wide.bar-slim footer{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom) / (var(--z) * var(--z-bar)));column-gap:24px;
+    --pb-art:44px;--pb-btn:30px;--pb-play:34px;--wh:22px}
+  body.wide.bar-slim .row{gap:10px}
+  body.wide.bar-slim .row button::before{width:17px;height:17px}
+  body.wide.bar-slim .now small{display:none}
+  body.wide.bar-slim .pb-tools .chip{height:28px}
+  body.wide.bar-slim .pb-tools .chip.icon{width:28px}
+  body.wide.bar-slim .pb-levels{margin-top:4px}
+  /* at the top: under the header, above the songs */
+  body.bar-top>footer{order:1;border-top:0;border-bottom:1px solid var(--line);padding-bottom:10px}
+  body.bar-top.bar-slim>footer{padding-bottom:6px}
+  body.bar-top>#split,body.bar-top>#full{order:2}
+  /* full screen with the player at the top: its own header stays above the player, like the app's header */
+  body.full.bar-top>#full{display:contents}
+  body.full.bar-top .fsbody{order:2}
+
+  /* narrow compact: a card at the bottom, the buttons beside the waveform */
+  body.bar-slim:not(.wide) footer{gap:8px;margin:0 10px calc(10px + env(safe-area-inset-bottom) / (var(--z) * var(--z-bar)));padding:10px 12px;
+    border:1px solid var(--line);border-radius:16px;background:var(--raise);box-shadow:var(--shadow);backdrop-filter:none;-webkit-backdrop-filter:none;
+    --pb-art:38px;--pb-btn:32px;--pb-play:38px;--wh:22px}
+  body.bar-slim:not(.wide) .pb-mid{flex-direction:row;align-items:center;gap:6px}
+  body.bar-slim:not(.wide) .pb-seek{order:2;flex:1}
+  body.bar-slim:not(.wide) .row{gap:2px}
+  body.bar-slim:not(.wide) .row button::before{width:17px;height:17px}
+  body.bar-slim:not(.wide) .pb-gap,body.bar-slim:not(.wide) .pb-t{display:none}
+  body.bar-slim:not(.wide) .pop{bottom:calc(100% + 6px);left:0;right:0}
+  body.narrow .row{gap:4px}
+
+  /* hidden: no bar; the button at the bottom right brings it up over the app, as a card */
+  #barX{display:none}
+  body.bar-hidden:not(.bar-open) footer{display:none}
+  body.bar-hidden footer{position:fixed;z-index:9;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom) / (var(--z) * var(--z-bar)));
+    max-width:680px;margin:0 auto}
+  body.bar-hidden.wide footer{max-width:1280px;border:1px solid var(--line);border-radius:16px;background:var(--raise);box-shadow:var(--shadow);padding-bottom:6px}
+  body.bar-hidden #barX{display:grid;place-items:center;z-index:7;top:-12px;right:-8px;width:28px;height:28px;padding:0;font-size:17px;line-height:1;
+    border:1px solid var(--line);border-radius:50%;background:var(--raise);color:var(--text);box-shadow:var(--shadow)}
+  body.bar-hidden #list{padding-bottom:72px}
+  .barfab{position:fixed;z-index:9;right:14px;bottom:calc(14px + env(safe-area-inset-bottom) / var(--z));display:flex;align-items:center;gap:8px;
+    max-width:min(60%,300px);height:48px;padding:0 16px 0 13px;border-radius:99px;border:1px solid var(--live);background:var(--raise);
+    color:var(--live);box-shadow:var(--shadow);font-size:14px}
+  .barfab svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+  .barfab span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+  .barfab span:empty{display:none}
+  .barfab.playing path{animation:fabbars 1.1s ease-in-out infinite alternate;transform-origin:50% 18px}
+  @keyframes fabbars{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
+  @media (prefers-reduced-motion:reduce){.barfab.playing path{animation:none}}
+
+  /* scrollbars in the theme's colours. scrollbar-color is inherited, and themes.js sets the variables on
+     <html>, so every scrolling part follows a theme change at once. Older Safari only knows ::-webkit-scrollbar.
+     Phones draw their own overlay scrollbars and mostly ignore both. */
+  html{scrollbar-color:color-mix(in srgb,var(--dim) 55%,transparent) transparent}
+  @supports not (scrollbar-color:auto){
+    ::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+    ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dim) 55%,transparent);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+    ::-webkit-scrollbar-corner{background:transparent}
+  }
+  body.amb-sheet .amb{margin:14px 0 0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  body.amb-sheet .ambname{pointer-events:none}
+  body.amb-sheet .ambname b::after{content:none}
 
   .switch{flex:none;width:52px;height:32px;padding:0;border-radius:99px;position:relative;
           background:var(--panel);border:1px solid var(--line)}
@@ -224,15 +509,15 @@
   .switch[aria-checked=true]{background:var(--livebg);border-color:var(--live)}
   .switch[aria-checked=true]::after{transform:translateX(20px);background:var(--live)}
 
-  .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);z-index:20;
+  .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) / var(--z) + 12px);transform:translateX(-50%);z-index:20;
          max-width:calc(100% - 32px);padding:9px 14px;border-radius:12px;background:var(--raise);border:1px solid var(--line2);
          font-size:13px;line-height:1.4;box-shadow:var(--shadow);pointer-events:none}
 
   .sheet{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end}
   .scrim{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity .25s}
-  .panel{position:relative;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;
+  .panel{position:relative;max-height:calc(88dvh / (var(--z) * var(--z-panel)));overflow-y:auto;overscroll-behavior:contain;
          background:var(--ink);border-top:1px solid var(--line);border-radius:18px 18px 0 0;
-         padding:8px 18px calc(20px + env(safe-area-inset-bottom));
+         padding:8px 18px calc(20px + env(safe-area-inset-bottom) / (var(--z) * var(--z-panel)));
          transform:translateY(100%);transition:transform .25s ease}
   .sheet.open .scrim{opacity:1}
   .sheet.open .panel{transform:none}
@@ -299,13 +584,37 @@
   .field::placeholder{color:var(--dim)}
   textarea.field{resize:vertical;min-height:100px;line-height:1.45}
 
-  #eqCurve{display:block;width:100%;height:110px;margin:14px 0 0;border-radius:12px;background:var(--panel)}
+  /* EQ: the curve with a dot per band (each band owns a column; 1 dB = 2.75 % of the height, as in app.js) */
+  .eqgraph{position:relative;height:170px;margin:14px 0 0;border-radius:12px;background:var(--panel);overflow:hidden}
+  #eqCurve{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #eqBands{position:absolute;inset:0;display:grid;grid-template-columns:repeat(10,1fr);touch-action:none;cursor:ns-resize;
+           -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .bh{position:relative;outline:none}
+  .bh::after{content:"";position:absolute;left:50%;top:calc(50% - var(--g,0) * 2.75%);width:13px;height:13px;margin:-6.5px 0 0 -6.5px;
+             box-sizing:border-box;border-radius:50%;background:var(--ink);border:2px solid var(--live);transition:transform .12s}
+  .bh.drag::after,.bh:focus-visible::after{transform:scale(1.35);background:var(--live)}
+  .bh:focus-visible{background:color-mix(in srgb,var(--live) 9%,transparent)}
+  .eq-off .bh::after,.eq-held .bh::after{border-color:var(--dim)}
+  .eq-off .bh.drag::after,.eq-held .bh:focus-visible::after{background:var(--dim)}
+  #eqVals{display:grid;grid-template-columns:repeat(10,1fr);margin:6px 0 0;text-align:center;font-size:11px;line-height:1.3;
+          color:var(--dim);font-variant-numeric:tabular-nums}
+  #eqVals b{display:block;font-size:12px;font-weight:500;color:var(--text)}
+  body.narrow #eqVals{font-size:10px;letter-spacing:-.03em} body.narrow #eqVals b{font-size:11px}
   .presets{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 8px}
-  .band{display:grid;grid-template-columns:40px 1fr 50px;align-items:center;gap:10px;padding:5px 0;
-        font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
-  .band input{margin:0}
-  .band output{text-align:right;color:var(--text)}
-  .eq-off #eqBands,.eq-off .presets{opacity:.5}
+  .chip.mine{border-style:dashed}
+  #eqSaveForm{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+  #eqSaveForm[hidden]{display:none}
+  #eqSaveForm .field{flex:1;min-width:0;padding:6px 10px}
+  .eqlevel{display:grid;grid-template-columns:auto 1fr 50px;align-items:center;gap:10px;margin:10px 0 0;font-size:13px;color:var(--dim)}
+  .eqlevel input[type=range]{margin:0}
+  .eqlevel output{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+  .eqopts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+  #eqAuto[aria-pressed=true],#eqHold[aria-pressed=true]{border-color:var(--live);color:var(--live)}
+  #eqHold{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  #eqHold[aria-pressed=true]{background:var(--livebg)}
+  .eqnote{margin:8px 0 0;min-height:1.45em;font-size:12px;line-height:1.45;color:var(--dim)}
+  .eqnote.warn{color:var(--hot)}
+  .eq-off #eqVals,.eq-off .presets,.eq-off .eqlevel,.eq-off #eqAuto{opacity:.55}
 
   .choices{display:grid;gap:8px;margin-top:6px}
 
@@ -353,8 +662,8 @@
   .sw::before,.sw::after{content:"";position:absolute;left:6px;height:3px;border-radius:2px}
   .sw::before{top:6px;width:calc(100% - 21px);background:var(--sw-text)}
   .sw::after{top:13px;width:calc(100% - 26px);background:var(--sw-dim)}
-  /* narrow phones: a slimmer preview so "Deep Sea" still fits */
-  @media (max-width:380px){ .theme{gap:7px;padding:7px 5px} .sw{width:30px} }
+  /* narrow phones (or zoomed in): a slimmer preview so "Deep Sea" still fits; app.js sets body.narrow */
+  body.narrow .theme{gap:7px;padding:7px 5px} body.narrow .sw{width:30px}
 
   /* settings: rows that open a page, and rows with a switch */
   .rows{list-style:none;margin:0;padding:0}
@@ -368,7 +677,17 @@
   .rowsw span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
   .rowsw b{font-size:15px;font-weight:500}
   .rowsw small{font-size:12px;line-height:1.45;color:var(--dim)}
+  .rowsw.stack{flex-direction:column;align-items:stretch;gap:10px}
+  .rowsw .seg button{flex:1;justify-content:center;padding:6px 8px;font-size:14px}
   #setAbout{margin-top:18px}
+  .zctl{flex:none;display:flex;align-items:center;gap:4px}
+  .zctl button{width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel);font-size:18px;line-height:1}
+  .zctl button:disabled{opacity:.35;cursor:default}
+  .zctl output{min-width:50px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+  #mixSkipRow.off{opacity:.5}
+  #zMore::after{transition:transform .2s}
+  #zMore[aria-expanded=true]::after{transform:rotate(90deg)}
+  .zpart{padding-left:14px!important}
   /* the theme page slides in over the settings, and the app behind is dimmed less to show each theme on it */
   .page.in{animation:pagein .22s ease}
   .page.back{animation:pageback .22s ease}
@@ -396,16 +715,40 @@
   #mainPane{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column}
   #side,#splitBtn,.maintitle{display:none}
   .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  @media (min-width:720px){
-    #splitBtn{display:grid}
-    #splitBtn[aria-pressed=true]{border-color:var(--live);color:var(--live)}
-    body.split #side{display:flex;flex-direction:column;flex:1 1 0;min-width:0;min-height:0;order:1;border-left:1px solid var(--line)}
-    /* the playlists go on the left, narrower, and stand in for the tabs */
-    body.split-lists #side{order:-1;flex:0 0 clamp(260px,34%,400px);border-left:0;border-right:1px solid var(--line)}
-    body.split-lists #tabrow{display:none}
-    body.split-lists .maintitle{display:block}
-    body.split .tab{max-width:30vw}
-  }
+  /* body.wide: at least 720px across after zooming (app.js sets it; a media query wouldn't count the zoom) */
+  body.wide #splitBtn{display:grid}
+  body.wide #splitBtn[aria-pressed=true]{border-color:var(--live);color:var(--live)}
+  body.wide.split #side{display:flex;flex-direction:column;min-width:0;min-height:0}
+  /* the panes are a grid: the songs (main), the border between (div), the second pane (side), and the ambience
+     column (amb, when it's there) at the right. app.js (paintLayout) sets one of side-right / side-left /
+     side-bottom / side-top on body and, once dragged, the second pane's size as --side-sz on #split. The
+     playlists ('lists') start on the left, narrower, and stand in for the tabs. */
+  body.wide.split:not(.full) #split{display:grid;position:relative;--side-def:minmax(0,1fr)}
+  body.wide.split-lists #split{--side-def:clamp(240px,30%,400px)}
+  body.wide.split.side-right #split{grid-template:"main div side amb" minmax(0,1fr) / minmax(0,1fr) 1px var(--side-sz,var(--side-def)) auto}
+  body.wide.split.side-left #split{grid-template:"side div main amb" minmax(0,1fr) / var(--side-sz,var(--side-def)) 1px minmax(0,1fr) auto}
+  body.wide.split.side-bottom #split{grid-template:"main amb" minmax(0,1fr) "div amb" 1px "side amb" var(--side-sz,var(--side-def)) / minmax(0,1fr) auto}
+  body.wide.split.side-top #split{grid-template:"side amb" var(--side-sz,var(--side-def)) "div amb" 1px "main amb" minmax(0,1fr) / minmax(0,1fr) auto}
+  body.wide.split #mainPane{grid-area:main}
+  body.wide.split #side{grid-area:side}
+  body.wide.split.amb-side #amb{grid-area:amb}
+  body.wide.split:is(.side-bottom,.side-top) #side{padding-top:12px}
+  body.wide.split.side-top #mainPane{padding-top:12px}
+  body.wide.split.side-bottom #side .hint{display:none}  /* short: the pane's own list gets the room */
+  /* Now playing above or below the songs: the cover and the title on the left, the lyrics on the right */
+  body.wide.split-now:is(.side-bottom,.side-top) #sideNow{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.3fr);
+    grid-template-rows:auto minmax(0,1fr);column-gap:32px;overflow:hidden}
+  body.wide.split-now:is(.side-bottom,.side-top) .npcol{display:flex;flex-direction:column;grid-column:1;grid-row:1/-1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  body.wide.split-now:is(.side-bottom,.side-top) .nphead{flex-direction:row;text-align:left;align-items:center}
+  body.wide.split-now:is(.side-bottom,.side-top) .nphead .art{flex:none;width:clamp(72px,14vh,150px);border-radius:12px}
+  body.wide.split-now:is(.side-bottom,.side-top) #npStars{justify-content:flex-start}
+  body.wide.split-now:is(.side-bottom,.side-top) #npRadio{align-self:flex-start}
+  body.wide.split-now:is(.side-bottom,.side-top) #lyrBar{grid-column:2;grid-row:1}
+  body.wide.split-now:is(.side-bottom,.side-top) :is(#lyrics,#lyrNone){grid-column:2;grid-row:2;min-height:0;overflow-y:auto}
+  body.wide.split-now:is(.side-bottom,.side-top) #lyrNone{align-self:start;max-height:100%}
+  body.wide.split-lists #tabrow{display:none}
+  body.wide.split-lists .maintitle{display:block}
+  body.wide.split .tab{max-width:30%}
   .maintitle{flex:none;margin:0 18px 2px;padding:0;background:none;border:0;text-align:left;font-size:19px;font-weight:600;
              overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sidehead{display:flex;align-items:center;gap:8px;padding:0 18px 10px;flex:none}
@@ -451,6 +794,51 @@
   .ghost.ok{border-color:var(--live)}
   .ghost.ok small{color:var(--live)}
 
+  /* resizing and moving the panes (app.js, "layout"). A divider is a 1px line with a wider grab area around it
+     (wider still for touch and pens); it lights up on hover, while dragged and with the keyboard. */
+  .divider{display:none;position:relative;z-index:4;background:var(--line);touch-action:none;outline:none}
+  .divider::before{content:"";position:absolute;inset:0 -5px}
+  .divider::after{content:"";position:absolute;inset:0 -1px;border-radius:2px;background:var(--live);opacity:0;transition:opacity .15s}
+  .divider:is(:hover,:focus-visible,.on)::after{opacity:1}
+  body.wide.split #splitDiv{display:block;grid-area:div;cursor:col-resize}
+  body.wide.split:is(.side-bottom,.side-top) #splitDiv{cursor:row-resize}
+  body.wide.split:is(.side-bottom,.side-top) #splitDiv::before{inset:-5px 0}
+  body.wide.split:is(.side-bottom,.side-top) #splitDiv::after{inset:-1px 0}
+  @media (pointer:coarse){
+    .divider::before{inset:0 -12px}
+    body.wide.split:is(.side-bottom,.side-top) #splitDiv::before,.dockdiv::before{inset:-12px 0}
+  }
+  body.resizing,body.resizing *{cursor:col-resize!important}
+  body.resizing.rows,body.resizing.rows *{cursor:row-resize!important}
+  body.resizing :is(#list,#side,.np,.lyrics,#fsList){pointer-events:none}
+  /* the grips that move a pane, or the player */
+  .agrip{display:none;flex:none;place-items:center;width:24px;height:30px;margin:0 -4px 0 -10px;padding:0;background:none;border:0;
+    border-radius:8px;color:var(--dim);cursor:grab;touch-action:none;opacity:.7}
+  .agrip svg{width:16px;height:16px;fill:currentColor}
+  .agrip:hover,.agrip:focus-visible{opacity:1;color:var(--text);background:var(--press)}
+  body.wide.split #sideGrip,body.wide.split #mainGrip{display:grid}
+  .sidehead{touch-action:none}  /* the tabs drag the pane too (after a few pixels: a tap still picks a tab) */
+  body.moving,body.moving *{cursor:grabbing!important}
+  /* where the pane (or the player) would go: the part of the window it would take */
+  .dropprev{position:absolute;z-index:20;pointer-events:none;display:grid;place-items:center;border:2px solid var(--live);border-radius:12px;
+    background:color-mix(in srgb,var(--live) 16%,transparent);box-shadow:inset 0 0 0 1px rgba(var(--ink-rgb),.5);
+    transition:left .14s,top .14s,width .14s,height .14s}
+  .dropprev span{padding:7px 14px;border-radius:99px;background:var(--raise);border:1px solid var(--live);color:var(--live);
+    font-size:13px;font-weight:600;box-shadow:var(--shadow);white-space:nowrap}
+  .dockprev{position:fixed;left:6px;right:6px}
+  /* the player's edge and grip (wide screens; not full screen, DJ mode, or the hidden one brought up) */
+  .dockdiv{position:absolute;left:0;right:0;top:-1px;height:1px;background:none;cursor:row-resize}
+  .dockdiv::before{inset:-5px 0}
+  .dockdiv::after{inset:-1px 0}
+  body.bar-top .dockdiv{top:auto;bottom:-1px}
+  .dockgrip{position:absolute;left:2px;top:50%;width:18px;margin:-15px 0 0}
+  body.wide:not(.full):not(.dj):not(.bar-hidden) :is(#dockDiv,#dockGrip){display:grid}
+  body.wide.full:not(.dj):not(.vizbig) :is(#dockDiv,#dockGrip){display:grid}  /* full screen: its own height (lay.full.wh) */
+  body.wide:not(.bar-hidden) footer{z-index:5}  /* above the panes, so its edge can be grabbed from either side */
+  body.wide.dj:not(.full) #dockGrip{display:grid}
+  body.wide.dock-sized:not(.full):not(.dj):not(.bar-hidden) footer{--wh:var(--dock-wh);--pb-art:clamp(40px,calc(var(--dock-wh) + 26px),104px)}
+  body.wide.full.dock-sized:not(.dj) footer{--wh:var(--dock-wh);--pb-art:clamp(40px,calc(var(--dock-wh) + 14px),104px)}
+
   /* now playing, with the lyrics */
   /* scrolls as a whole when there are no lyrics and the cover is big; the lyrics scroll on their own */
   .np{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 18px;overflow-y:auto;overscroll-behavior:contain}
@@ -481,16 +869,252 @@
   .lyrauto span{flex:1}
   .note.fine{font-size:12px}
   #lyrTitle{min-width:0}
-  #lyrText{min-height:42dvh;margin-top:12px;font-size:16px;line-height:1.5}
+  #lyrText{min-height:calc(42dvh / (var(--z) * var(--z-panel)));margin-top:12px;font-size:16px;line-height:1.5}
+
+  /* ---- full screen: the song playing, big (#sideNow moves into #full), the player bar below it, and a slim
+     list of the playlist at the side (a drawer on narrow screens). body.wide, not a media query: zoom. ---- */
+  .npcol{display:contents}  /* the cover, title and details: one column in full screen, nothing of its own elsewhere */
+  #full{display:none}  /* #full: body gets the class full too */
+  body.full>header,body.full>#split{display:none}
+  body.full #full{display:flex;flex-direction:column;flex:1;min-height:0}
+  .nowrow [aria-pressed=true],.fshead [aria-pressed=true]{border-color:var(--live);color:var(--live)}
+  .fshead{flex:none;display:flex;align-items:center;gap:8px;padding:12px 18px 8px}
+  .fshead .grow{flex:1;min-width:0;font-size:13px;color:var(--dim);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fsbody{flex:1;min-height:0;display:flex;position:relative}
+  #full .np{flex:1;min-width:0}
+  #full .nphead .art{width:min(100%,440px,calc(40dvh / var(--z)))}
+  #full .npmeta{gap:5px}
+  #full .npmeta b{font-size:24px;white-space:normal;overflow-wrap:anywhere}
+  #full .npmeta span{font-size:15px;white-space:normal}
+  #full .npmeta #npInfo{font-size:13px}
+  .npfacts{padding:2px 0 20px}
+  .npfacts .facts{grid-template-columns:110px minmax(0,1fr);font-size:13px}
+  .npfacts .facts dt,.npfacts .facts dd{padding:6px 0}
+  /* phone: one scrolling column; with lyrics a small cover, the lyrics filling the rest, details a tap on the title */
+  body.full:not(.wide) #npFacts{order:3}
+  body.full:not(.wide) .np.has-lyr #npFacts{display:none}
+  body:not(.wide) #full .np.has-lyr .nphead .art{width:84px;border-radius:10px}
+  body:not(.wide) #full .np.has-lyr .npmeta b{font-size:19px}
+  body:not(.wide) #full .np.has-lyr .npmeta span{font-size:13px}
+  /* wide: cover and details (area c) on the left, the lyrics (b: their bar, l: the words) on the right, the
+     border between them (d) in the gap. app.js ("layout", paintFsLayout) swaps them round with body.fs-cover-left /
+     -right / -top / -bottom and, once dragged, sets the cover's size as --fs-c on #sideNow. */
+  body.full.wide #sideNow{display:grid;grid-template:"c d b" auto "c d l" minmax(0,1fr) / var(--fs-c,minmax(0,1fr)) 40px minmax(0,1.15fr);
+    gap:0;overflow:hidden;padding:0 28px}
+  body.full.wide.fs-cover-right #sideNow{grid-template:"b d c" auto "l d c" minmax(0,1fr) / minmax(0,1.15fr) 40px var(--fs-c,minmax(0,1fr))}
+  body.full.wide.fs-cover-top #sideNow{grid-template:"c" var(--fs-c,minmax(0,.75fr)) "d" 22px "b" auto "l" minmax(0,1fr) / minmax(0,1fr)}
+  body.full.wide.fs-cover-bottom #sideNow{grid-template:"b" auto "l" minmax(0,1fr) "d" 22px "c" var(--fs-c,minmax(0,.75fr)) / minmax(0,1fr)}
+  body.full.wide .npcol{display:flex;flex-direction:column;grid-area:c;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  body.full.wide .np.has-lyr .nphead{flex-direction:column;text-align:center}
+  body.full.wide .np.has-lyr .nphead .art{width:min(100%,440px,calc(40dvh / var(--z)));border-radius:14px}
+  body.full.wide #lyrBar{grid-area:b}
+  body.full.wide #lyrics,body.full.wide #lyrNone{grid-area:l;min-height:0}
+  body.full.wide #lyrNone{align-self:start;max-height:100%;overflow-y:auto}
+  body.full.wide .lyrics p{font-size:26px}
+  /* the cover above or below the lyrics: a row of the cover (as big as the row lets it be), the title with the
+     rating and Radio beside it, and the details at the right, scrolling on their own */
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) .npcol{container-type:size;display:grid;overflow:hidden;column-gap:28px;padding-top:6px;
+    grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr) auto auto auto minmax(0,1fr)}
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) #sideNow .nphead{display:contents}
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) #sideNow .nphead .art{grid-column:1;grid-row:1/-1;align-self:start;
+    width:min(320px,calc(100cqh - 12px),30cqw);border-radius:14px}
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) #npMeta{grid-column:2;grid-row:2;text-align:left}
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) #sideNow #npStars{grid-column:2;grid-row:3;justify-content:flex-start}
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) #npRadio{grid-column:2;grid-row:4;justify-self:start;margin-top:6px}
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) #npFacts{grid-column:3;grid-row:1/-1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-top:0}
+  body.full.wide.fs-cover-top #lyrBar{margin-top:4px}
+  /* the border between them: a faint line in the gap, its grab area the gap's width */
+  body.full.wide #fsDivC{display:block;grid-area:d;justify-self:center;width:1px;background:color-mix(in srgb,var(--line) 70%,transparent);cursor:col-resize;margin:14px 0}
+  body.full.wide #fsDivC::before{inset:0 -16px}
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) #fsDivC{justify-self:stretch;align-self:center;width:auto;height:1px;margin:0;cursor:row-resize}
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) #fsDivC::before{inset:-10px 0}
+  body.full.wide:is(.fs-cover-top,.fs-cover-bottom) #fsDivC::after{inset:-1px 0}
+  /* the grips: the cover's in the margin at its top left, the lyrics' in their bar, the playlist's in its head */
+  body.full.wide:not(.vizbig) .fsgrip{display:grid}
+  #fsCoverGrip{grid-area:c;align-self:start;justify-self:start;position:relative;z-index:5;margin:4px 0 0 -26px}
+  .lyrbar .fsgrip{margin:0 -2px 0 -8px}
+  .fslhead .fsgrip{align-self:center;margin:0 -4px 0 -8px}
+  /* the visualizer (app.js "full-screen visualizer"): behind the song, its words and the side list, inside
+     .fsbody, so it never covers them or the player bar */
+  .fsviz{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  body.full #sideNow{position:relative;z-index:1}
+  body.full.wide .fslist.open{position:relative;z-index:1}
+  /* the playlist at the side */
+  .fslist,.fsscrim{display:none}
+  body.full .fslist.open{display:flex;flex-direction:column;min-height:0;background:var(--ink)}
+  /* wide: a column, at the right (or the left: body.fs-list-left), --fs-l on .fsbody once dragged; #fsListDiv the border */
+  body.full.wide .fslist.open{order:2;flex:0 0 var(--fs-l,clamp(220px,26%,340px))}
+  body.full.wide .fslist.open~#fsListDiv{display:block;flex:0 0 1px;order:1;cursor:col-resize}
+  body.full.wide.fs-list-left .fslist.open{order:-2}
+  body.full.wide.fs-list-left .fslist.open~#fsListDiv{order:-1}
+  #fsPrev{z-index:20}
+  body.full:not(.wide) .fslist.open{position:absolute;z-index:2;top:0;right:0;bottom:0;width:min(86%,340px);
+    border-left:1px solid var(--line);box-shadow:var(--shadow)}
+  body.full:not(.wide) .fslist.open+.fsscrim{display:block;position:absolute;z-index:1;inset:0;background:rgba(0,0,0,.45)}
+  .fslhead{flex:none;display:flex;align-items:baseline;gap:8px;padding:6px 16px 8px}
+  .fslhead b{flex:1;min-width:0;font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fslhead small{flex:none;font-size:12px;color:var(--dim)}
+  #fsSongs{position:relative;flex:1;min-height:0;margin:0;padding:0 8px 12px;list-style:none;overflow-y:auto;overscroll-behavior:contain}
+  #fsSongs button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:none;text-align:left}
+  #fsSongs button:hover{background:var(--panel)}
+  #fsSongs i{flex:none;min-width:22px;font-style:normal;font-size:12px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+  #fsSongs span{flex:1;min-width:0;display:flex;flex-direction:column}
+  #fsSongs b,#fsSongs small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #fsSongs b{font-size:14px;font-weight:500}
+  #fsSongs small{font-size:12px;color:var(--dim)}
+  #fsSongs small:empty{display:none}
+  #fsSongs li.on button{background:var(--press)}
+  #fsSongs li.on b,#fsSongs li.on i{color:var(--live)}
+
+  /* the visualizer on its own (app.js "full-screen visualizer", body.vizbig): the picture fills the window (the
+     player bar, full screen's header, the song and the list are hidden, not moved), the song small at the bottom
+     left, the buttons fading out after a few seconds without a move (body.viz-idle), the pointer too */
+  .vizui{display:none}
+  body.vizbig>footer,body.vizbig .fshead,body.vizbig #sideNow,body.vizbig .fslist,body.vizbig .fsscrim,body.vizbig #fsListDiv{display:none!important}
+  body.vizbig .vizui{display:block;position:absolute;inset:0;z-index:3;-webkit-user-select:none;user-select:none;
+    --pb-btn:46px;--pb-play:62px;--sb:env(safe-area-inset-bottom)}
+  body.vizbig.viz-idle,body.vizbig.viz-idle *{cursor:none!important}
+  .vizsong{position:absolute;left:28px;bottom:calc(24px + var(--sb));max-width:min(28%,380px);display:flex;flex-direction:column;gap:3px;
+    pointer-events:none;opacity:.85}
+  .vizsong b{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vizsong span{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vizsong span:empty{display:none}
+  .viztop{position:absolute;top:16px;left:18px;right:18px;display:flex;align-items:center;gap:8px}
+  .viztop .chip,.vizbot{background:rgba(var(--ink-rgb),.62);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .vizbot{position:absolute;left:50%;bottom:calc(22px + var(--sb));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;
+    padding:12px 16px 10px;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow)}
+  .vizseg{max-width:calc(100vw - 60px);overflow-x:auto;scrollbar-width:none}
+  .vizseg button{padding:5px 12px;font-size:13px;white-space:nowrap}
+  .vizctl.row{gap:22px}
+  .vizctl button::before{width:24px;height:24px}
+  .viztop,.vizbot{transition:opacity .35s}
+  body.viz-idle :is(.viztop,.vizbot){opacity:0;pointer-events:none}
+  body.dj .vizctl{display:none}  /* the decks have their own buttons */
+  /* phones: the song at the top, under the × */
+  body:not(.wide) .vizsong{left:20px;right:20px;max-width:none;bottom:auto;top:calc(64px + env(safe-area-inset-top))}
+  body:not(.wide) .vizbot{bottom:calc(18px + var(--sb));padding:10px 12px 8px}
 
   @media (prefers-reduced-motion:reduce){
+    .viztop,.vizbot{transition:none}
     .lyrics.timed p{transition:none}
     .panel,.scrim,.switch::after,.picking .plcard .art{transition:none}
     .page.in,.page.back{animation:none}
     .tile.busy svg,.ambname.busy b,.pickit.busy span{animation:none}
   }
+  /* up next, search, smart playlists, duplicates */
+  #qBtn{position:relative}
+  #qBtn[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;
+    border-radius:8px;background:var(--live);color:var(--bg);font-size:10px;line-height:16px;font-weight:600;text-align:center}
+  #qBtn.drop{outline:2px solid var(--live)}
+  .qlist{list-style:none;margin:8px 0 0;padding:0}
+  .qlist li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+  .qlist li.qnow{opacity:.7}
+  .qlist li.qnow .qt b{color:var(--live)}
+  .qlist li.qdrag{background:var(--panel);outline:1px solid var(--live)}
+  .qlist li.flash,#list li.flash{background:var(--panel);outline:1px solid var(--live)}
+  .qlist .qh{flex:none;width:28px;height:32px;padding:4px;background:none;border:0;color:var(--dim);touch-action:none;cursor:grab}
+  .qlist .qh svg{width:100%;height:100%;fill:currentColor}
+  .qlist .qt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;background:none;border:0;padding:0;text-align:left;font:inherit;color:var(--text);cursor:pointer}
+  .qlist .qt b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qlist .qt small{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qlist .qdk{display:flex;gap:4px;flex:none}
+  .qlist .chip{flex:none;padding:5px 10px;font-size:12px}
+  .qlist .qx{flex:none;background:none;border:0;color:var(--dim);font-size:20px;padding:4px 8px;cursor:pointer}
+  .qlist.srch li{flex-wrap:wrap}
+  .qlist.srch .qt{flex:1 1 180px}
+  .qlist .sacts{display:flex;gap:4px;flex:none;flex-wrap:wrap}
+  .qlist .sacts select.chip{max-width:96px;color:var(--text)}
+  /* ratings and history */
+  .stars{display:flex;gap:2px;margin:10px 0 0}
+  .stars button{display:flex;background:none;border:0;padding:4px;color:var(--line2);cursor:pointer}
+  .stars button svg{width:22px;height:22px;fill:currentColor}
+  .stars button.on{color:var(--live)}
+  @media (hover:hover){.stars:hover button{color:var(--live)}.stars button:hover~button{color:var(--line2)}}
+  #npStars{flex:none;justify-content:center;margin:0 0 4px}
+  .np.has-lyr #npStars{justify-content:flex-start}
+  body.full.wide .np.has-lyr #npStars{justify-content:center}
+  .libviews{margin:10px 0 8px}
+  .libviews .chip[aria-pressed="true"]{border-color:var(--live);color:var(--live)}
+  .histclear{margin-top:8px}
+  /* albums and artists */
+  .qlist li.albwrap{display:block;border:0;padding:6px 0 4px}
+  .albgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(112px,40%),1fr));gap:14px 10px}
+  .albcard{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0;background:none;border:0;text-align:left;font:inherit;color:var(--text);cursor:pointer}
+  .albcard .art{margin-bottom:6px}
+  .albcard b,.albcard small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .albcard b{font-size:13px;font-weight:500}
+  .albcard small{font-size:12px;color:var(--dim)}
+  .qlist li.albbar{border:0;justify-content:flex-end;padding:0 0 4px}
+  .qlist li.albbar select.chip{max-width:none;color:var(--text)}
+  .qlist li.albhead{display:block;border:0;padding:0 0 12px}
+  .albtop{display:flex;gap:14px;align-items:flex-end;margin-top:10px}
+  .albtop .art{flex:none;width:min(34vw,150px)}
+  .albmeta{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+  .albmeta h3{margin:0;font-size:18px;line-height:1.25;color:var(--text);overflow-wrap:anywhere}
+  .albby{padding:0;background:none;border:0;font:inherit;font-size:14px;color:var(--live);cursor:pointer;text-align:left}
+  .albmeta small{font-size:12px;color:var(--dim)}
+  .albacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .qlist .albacts .chip{padding:7px 12px;font-size:13px}
+  .albacts select.chip{max-width:130px;color:var(--text)}
+  .qlist .albn{flex:none;min-width:22px;text-align:right;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .qlist .albmore{flex:none;width:34px;height:34px;padding:0;font-size:18px;line-height:1}
+  .qlist li.artrow .art{flex:none;width:44px;border-radius:8px;cursor:pointer}
+  .qlist li.day{border:0;padding:16px 0 2px;font-size:12px;font-weight:600;color:var(--dim)}
+  .qlist li.gone{opacity:.55}
+  .qlist li.gone .qt{cursor:default}
+  .qlist li.more{justify-content:center;border:0;padding:12px 0}
+  #sideQ{flex:1;min-height:0;overflow-y:auto;padding:0 12px}
+  #sideQueue .note{padding:0 12px}
+  .qacts{margin:4px 0 8px}
+  /* radio (Up next) */
+  .qradio{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0;font-size:13px;color:var(--dim)}
+  #sideQueue .qradio{padding:0 12px}
+  .qradio .grow{flex:1 1 12em;min-width:0}
+  .qradio .grow b{color:var(--live);font-weight:500}
+  .qradio .seg button{font-size:12px;padding:4px 8px}
+  .qradio[hidden]{display:none}
+  .qlist li.qpick .qt small::before{content:"Radio · ";color:var(--live)}
+  #npRadio{flex:none;align-self:center;margin:2px 0 6px}
+  #srchSheet .head{gap:8px}
+  #srchQ{flex:1;min-width:0}
+  .smi{width:.95em;height:.95em;vertical-align:-.1em;margin-right:4px;fill:var(--live);stroke:none}
+  .smmatch{margin:12px 0 6px;font-size:14px;color:var(--dim)}
+  #smMatch{display:inline-flex;vertical-align:middle;margin:0 4px}
+  #smMatch button{padding:4px 12px}
+  .smrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+  .smrow select,.smrow .field{width:auto;flex:1 1 90px;min-width:0;padding:7px 8px;font-size:14px}
+  .smrow select{font:inherit;font-size:14px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  .smrow .field[type=number]{flex:0 1 80px}
+  .smu{font-size:13px;color:var(--dim)}
+  .smfoot{margin-top:14px}
+  .smfoot label{font-size:13px;color:var(--dim)}
+  .duplist{list-style:none;margin:8px 0 0;padding:0}
+  .dupg{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 10px}
+  .duprow{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}
+  .duprow input{margin-top:4px;accent-color:var(--live)}
+  .duprow .qt{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .duprow small{font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+  /* record a mix */
+  #recHow{width:max-content;margin:10px 0}
+  #recSheet .rows{margin-top:10px}
+  #recBar{display:block;width:100%;margin:10px 0 0;accent-color:var(--live)}
+  #recBar[hidden]{display:none}
+  /* energy curve */
+  .ecsvg{display:block;width:100%;height:auto;margin:14px 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  .ecsvg path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+  .ecsvg .ec-now{stroke:var(--dim);stroke-width:1;opacity:.45}
+  .ecsvg .ec-want{stroke:var(--line2);stroke-width:1.5;stroke-dasharray:4 4}
+  .ecsvg .ec-new{stroke:var(--live);stroke-width:2}
+  .ecsvg .ec-dot{fill:var(--live)}
+  .ecsvg .ec-est{fill:var(--panel);stroke:var(--live);stroke-width:1}
+  .ecsvg .ec-unk{fill:var(--line);opacity:.5}
+  .toast:has(button){pointer-events:auto;display:flex;align-items:center;gap:10px}
+  .toast .chip{padding:4px 12px;font-size:13px}
 </style>
 <script src="themes.js"></script>
+<script>/* the zoom from Settings › Size, set before anything is drawn (app.js changes it) */
+try { const z = JSON.parse(localStorage.getItem('fp.zoom')) || {};
+  for (const k of ['z', 'z-list', 'z-bar', 'z-panel']) if (z[k] > 0) document.documentElement.style.setProperty('--' + k, z[k] / 100); } catch {}</script>
 </head>
 <body>
 
@@ -499,6 +1123,9 @@
     <h1>Folder Player</h1>
     <span id="offline" class="pill" hidden></span>
     <button id="install" class="chip" hidden>Install</button>
+    <button id="srchBtn" class="chip icon" aria-label="Search all songs, Albums, Artists, Most played, History (/ or Ctrl+F)" title="Search all songs, Albums, Artists, Most played, History (/ or Ctrl+F)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+    <button id="qBtn" class="chip icon" aria-label="Up next" title="Up next: the queue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h12M4 16h7M15 15v6l5-3z"/></svg></button>
+    <button id="djBtn" class="chip icon" aria-label="DJ mode: two decks and a crossfader" title="DJ mode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4"/><circle cx="17" cy="12" r="4"/><circle cx="7" cy="12" r=".6"/><circle cx="17" cy="12" r=".6"/></svg></button>
     <button id="splitBtn" class="chip icon" aria-label="Split view" title="Split view" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M12 4.5v15"/></svg></button>
     <button id="setOpen" class="chip icon" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
@@ -509,20 +1136,30 @@
 <!-- the second pane, on wide screens: the song playing, the playlists, or another playlist -->
 <aside id="side" class="side" aria-label="Second pane">
   <div class="sidehead">
+    <button id="sideGrip" class="agrip" aria-label="Move this pane (arrow keys)" title="Drag to move this pane: to the other side, the top or the bottom"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
     <span id="sideSeg" class="seg" role="group" aria-label="Show in this pane">
       <button data-mode="now" aria-pressed="false">Now playing</button>
       <button data-mode="lists" aria-pressed="false">Playlists</button>
       <button data-mode="two" aria-pressed="false">Two playlists</button>
+      <button data-mode="queue" aria-pressed="false">Up next</button>
     </span>
     <button id="sideX" class="chip icon" aria-label="Close split view" title="Close split view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 
   <section id="sideNow" class="np" hidden>
-    <div class="nphead">
-      <div id="npArt" class="art none"></div>
-      <button id="npMeta" class="npmeta" title="Song details"><b id="npTitle"></b><span id="npArtist"></span><span id="npInfo"></span><span id="npFrom"></span></button>
+    <!-- full screen on a wide screen only: the grip that moves the cover and details, and the border to the lyrics -->
+    <button id="fsCoverGrip" class="agrip fsgrip" aria-label="Move the cover and details (arrow keys)" title="Drag to move the cover and details: beside the lyrics, above or below them"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
+    <div id="fsDivC" class="divider fsdiv" role="separator" tabindex="0" aria-label="Size of the cover and details" title="Drag to resize · double-click: back to the start"></div>
+    <div class="npcol">
+      <div class="nphead">
+        <div id="npArt" class="art none"></div>
+        <button id="npMeta" class="npmeta" title="Song details"><b id="npTitle"></b><span id="npArtist"></span><span id="npInfo"></span><span id="npFrom"></span></button>
+      </div>
+      <div id="npStars" class="stars" role="group" aria-label="Rating" hidden></div>
+      <button id="npRadio" class="chip" title="Keeps playing songs that fit after this one" hidden>Radio from this song</button>
+      <div id="npFacts" class="npfacts" hidden></div>
     </div>
-    <div id="lyrBar" class="lyrbar" hidden><h3>Lyrics</h3><small id="lyrSrc"></small><button id="lyrEdit" class="chip">Edit</button></div>
+    <div id="lyrBar" class="lyrbar" hidden><button id="fsLyrGrip" class="agrip fsgrip" aria-label="Move the lyrics (arrow keys)" title="Drag to move the lyrics: beside the cover, above or below it"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button><h3>Lyrics</h3><small id="lyrSrc"></small><button id="lyrEdit" class="chip">Edit</button></div>
     <div id="lyrics" class="lyrics"></div>
     <div id="lyrNone" class="lyrnone" hidden>
       <p id="lyrMsg" class="note"></p>
@@ -538,12 +1175,24 @@
     <ul id="sidePls" class="plrows"></ul>
   </section>
 
+  <section id="sideQueue" class="sidesec" hidden>
+    <div class="sidebar"><b class="grow">Up next</b><button id="sideQClear" class="chip" hidden>Clear</button></div>
+    <p class="note hint">Drag a song from the playlist onto this pane to queue it. Drag the grips to reorder.</p>
+    <div class="qradio" hidden></div>
+    <ul id="sideQ" class="qlist"></ul>
+    <p id="sideQNote" class="note"></p>
+  </section>
+
   <section id="sideTwo" class="sidesec" hidden>
     <div class="sidebar"><label class="pickpl"><select id="sidePick" aria-label="Playlist in this pane"></select></label><span id="sideInfo" class="grow"></span></div>
     <p class="note hint">Drag a song from one playlist into the other to add it there.</p>
     <ul id="sideList"></ul>
   </section>
 </aside>
+
+<!-- the border between the songs and the second pane (drag it, double-click resets), and where a dragged pane would go -->
+<div id="splitDiv" class="divider" role="separator" tabindex="0" aria-label="Size of the second pane" title="Drag to resize · double-click: back to the start"></div>
+<div id="dropPrev" class="dropprev" hidden><span></span></div>
 
 <main id="mainPane">
 <div id="tabrow" class="tabrow" hidden>
@@ -553,16 +1202,30 @@
 
 <button id="mainTitle" class="maintitle" title="About this playlist"></button>
 <div id="plbar" class="plbar" hidden>
+  <button id="mainGrip" class="agrip" aria-label="Move the songs (arrow keys)" title="Drag to move the songs: to the other side of the second pane, above or below it"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
   <button id="plinfo" title="About this playlist"></button>
   <span id="viewSeg" class="seg" role="group" aria-label="Show songs as">
     <button id="viewList" aria-label="List" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
     <button id="viewCovers" aria-label="Covers" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg></button>
   </span>
+  <button id="plBk" class="chip" aria-pressed="false" title="Tempo and key: filter and sort this playlist">BPM</button>
   <button id="plAdd" class="chip">Add</button>
+  <button id="plExport" class="chip" title="Save this playlist as a file (.m3u8)">Export</button>
   <button id="plRename" class="chip" hidden>Rename</button>
-  <button id="plExport" class="chip" hidden>Export</button>
   <button id="plDelete" class="chip danger" hidden>Delete</button>
   <button id="plEdit" class="chip">Edit</button>
+</div>
+<div id="czoom" class="czoom" role="group" aria-label="Cover size" hidden>
+  <button id="czOut" aria-label="Smaller covers" title="Smaller (Ctrl + wheel, or pinch)">−</button>
+  <input type="range" id="czSize" min="70" max="360" step="2" aria-label="Cover size">
+  <button id="czIn" aria-label="Bigger covers" title="Bigger (Ctrl + wheel, or pinch)">+</button>
+</div>
+<div id="bkBar" class="bkbar" role="group" aria-label="Tempo and key" hidden>
+  <span class="bkf">BPM <input id="bkLo" type="number" inputmode="decimal" min="40" max="250" step="1" placeholder="min" aria-label="Lowest BPM"> – <input id="bkHi" type="number" inputmode="decimal" min="40" max="250" step="1" placeholder="max" aria-label="Highest BPM"></span>
+  <span class="bkf">Key <select id="bkKey" aria-label="Key"></select></span>
+  <span class="bkf">Sort <button id="bkSortB" class="chip" title="Order the playlist by tempo, slowest first">BPM</button><button id="bkSortK" class="chip" title="Order the playlist round the Camelot wheel (1A, 1B, 2A…), then by tempo">Key</button><button id="bkUndo" class="chip" hidden>Undo</button></span>
+  <small id="bkCount"></small>
+  <button id="bkClear" class="chip" hidden>Show all</button>
 </div>
 <p id="plnote" class="plnote" role="button" tabindex="0" hidden></p>
 
@@ -584,29 +1247,110 @@
 </main>
 </div>
 
-<footer id="foot">
-  <div id="music" hidden>
-    <div class="nowrow"><button class="now" id="now" title="Song details"></button><button id="eqOpen" class="chip">EQ</button></div>
-    <div class="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
-    <input type="range" id="seek" value="0" min="0" max="1000" aria-label="Position">
-    <div class="row">
-      <button id="prev">Back</button>
-      <button id="play">Play</button>
-      <button id="next">Next</button>
-      <button id="shuf">Shuffle</button>
+<!-- full screen: app.js (setFull) moves #sideNow into .fsbody; the player bar stays below -->
+<div id="full" class="full" hidden>
+  <div class="fshead">
+    <button id="fsX" class="chip icon" aria-label="Leave full screen (Esc)" title="Leave full screen (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+    <span id="fsFrom" class="grow"></span>
+    <button id="fsVizBig" class="chip icon" aria-label="Visualizer, whole window (V)" title="Visualizer, whole window (V)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7.5 16v-2.5M10.5 16V9M13.5 16v-5M16.5 16V8"/></svg></button>
+    <button id="fsVizBtn" class="chip icon" aria-label="Visualizer" title="Visualizer" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-5M9.67 19V8M14.33 19v-8M19 19V5"/></svg></button>
+    <button id="fsReal" class="chip icon" aria-label="Fill the whole screen" title="Fill the whole screen" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 10V8h2.5M16.5 10V8H14M7.5 14v2h2.5M16.5 14v2H14"/></svg></button>
+    <button id="fsListBtn" class="chip icon" aria-label="Songs in this playlist" title="Songs in this playlist" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+  </div>
+  <div id="fsBody" class="fsbody">
+    <canvas id="fsViz" class="fsviz" aria-hidden="true"></canvas>
+    <aside id="fsList" class="fslist" aria-label="Songs in this playlist">
+      <div class="fslhead"><button id="fsListGrip" class="agrip fsgrip" aria-label="Move the playlist (arrow keys)" title="Drag to move the playlist to the left or the right"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button><b id="fsPl"></b><small id="fsCount"></small></div>
+      <ul id="fsSongs"></ul>
+    </aside>
+    <div id="fsScrim" class="fsscrim"></div>
+    <!-- wide screens: the border to the playlist, and where a dragged part would go -->
+    <div id="fsListDiv" class="divider" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Width of the playlist" title="Drag to resize · double-click: back to the start"></div>
+    <div id="fsPrev" class="dropprev" hidden><span></span></div>
+    <!-- the visualizer on its own (V): the picture fills the window, the song small in a corner, the controls come and go -->
+    <div id="vizUi" class="vizui" hidden>
+      <div class="vizsong"><b id="vizTitle"></b><span id="vizArtist"></span></div>
+      <div class="viztop">
+        <button id="vizX" class="chip icon" aria-label="Back to full screen (Esc)" title="Back to full screen (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <span class="grow"></span>
+        <button id="vizReal" class="chip icon" aria-label="Fill the whole screen" title="Fill the whole screen (double-click the picture)" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7.5 10V8h2.5M16.5 10V8H14M7.5 14v2h2.5M16.5 14v2H14"/></svg></button>
+      </div>
+      <div class="vizbot">
+        <span id="vizSeg" class="seg vizseg" role="group" aria-label="Style"></span>
+        <div class="vizctl row">
+          <button id="vizPrev" aria-label="Back (←)" title="Back (←)"></button>
+          <button id="vizPlay" aria-label="Play (Space)" title="Play / pause (Space)"></button>
+          <button id="vizNext" aria-label="Next (→)" title="Next (→)"></button>
+        </div>
+      </div>
     </div>
   </div>
-  <div id="vol" class="vol">
-    <button id="volMute" class="chip icon" aria-label="Mute" title="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4z"/><path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M18.6 5.4a9.5 9.5 0 0 1 0 13.2"/><path class="mx" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
-    <input type="range" id="volume" min="0" max="100" aria-label="Volume">
+</div>
+
+<footer id="foot">
+  <button id="barX" class="x" aria-label="Hide the player" title="Hide">×</button>
+  <!-- wide screens: the edge resizes the player (the waveform and the cover), the grip moves it to the top or the bottom -->
+  <div id="dockDiv" class="divider dockdiv" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Height of the player" title="Drag to resize · double-click: back to the start"></div>
+  <button id="dockGrip" class="agrip dockgrip" aria-label="Move the player to the top or the bottom (arrow keys)" title="Drag to move the player to the top or the bottom"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg></button>
+  <!-- DJ mode: app.js builds Deck A before the mixer and Deck B after it -->
+  <div id="dj" class="dj" hidden>
+    <div class="djhead">
+      <b>DJ mode</b>
+      <span id="djTabs" class="seg" role="group" aria-label="Deck shown"><button data-deck="0" aria-pressed="true">Deck A</button><button data-deck="1" aria-pressed="false">Deck B</button></span>
+      <button id="djX" class="chip">Leave</button>
+    </div>
+    <div id="djDecks" class="djdecks">
+      <div class="mixer" role="group" aria-label="Mixer">
+        <span class="mxab"><b>A</b><b>B</b></span>
+        <input type="range" id="djXf" min="0" max="1000" value="500" aria-label="Crossfader" title="Crossfader (double-click: middle)">
+        <button id="djCurve" class="chip" title="Crossfader curve: Smooth fades evenly across; Cut is full on both sides apart from the very ends">Smooth</button>
+        <div id="djCueMixRow" class="dk-sl" hidden><span>Phones</span><input type="range" id="djCueMix" min="0" max="100" aria-label="Headphones: cue to master" title="Headphones: only the cued decks (left) to only the master (right)"><output id="djCueMixOut"></output></div>
+      </div>
+    </div>
   </div>
-  <div class="amb">
-    <button id="ambOpen" class="ambname"><span>Ambience</span><b id="ambName">None</b></button>
-    <input type="range" id="ambLevel" min="0" max="100" aria-label="Ambience volume">
-    <button id="ambTog" class="switch" role="switch" aria-checked="false" aria-label="Ambience"></button>
+  <!-- the player: the song on the left, Back / Play / Next / Shuffle over the waveform in the middle, the tools on
+       the right (Tempo and Cue open small panels above them), volume and ambience under the tools. app.js
+       (placeAmb) sets the look on body; on a phone the tools and levels sit behind the ⋯ button. -->
+  <div id="music" hidden>
+    <div class="pb-song">
+      <button id="barArt" class="art none pb-art" aria-label="Full screen (F)" title="Full screen (F)"></button>
+      <button class="now" id="now" title="Song details"></button>
+      <button id="barMore" class="chip icon pb-more" aria-expanded="false" aria-label="More: tempo, cue, EQ, volume" title="More: tempo, cue, EQ, volume"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+    </div>
+    <div class="pb-mid">
+      <div class="row">
+        <button id="shuf" title="Shuffle">Shuffle</button>
+        <button id="prev" title="Back">Back</button>
+        <button id="play" title="Play / pause">Play</button>
+        <button id="next" title="Next">Next</button>
+        <span class="pb-gap" aria-hidden="true"></span>
+      </div>
+      <div class="pb-seek"><span id="cur" class="pb-t">0:00</span><div id="seekw" class="wave"><canvas aria-hidden="true"></canvas><input type="range" id="seek" value="0" min="0" max="1000" aria-label="Position"><div id="cueMarks" class="cuemarks"></div></div><span id="dur" class="pb-t">0:00</span></div>
+    </div>
+    <div class="nowrow pb-tools">
+      <button id="tempoOpen" class="chip" aria-controls="tempoRow" aria-expanded="false" title="Tempo: play faster or slower">Tempo</button><button id="cueOpen" class="chip" aria-controls="cueBar" aria-expanded="false" title="Cue points, loop and trim for this song">Cue</button><button id="eqOpen" class="chip" title="Equalizer">EQ</button><button id="mixOpen" class="chip" title="Songs that mix well after this one (key and tempo)">Mix</button><button id="barQ" class="chip icon" aria-label="Up next" title="Up next: the queue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 11h12M4 16h7M15 15v6l5-3z"/></svg></button><button id="fsOpen" class="chip icon" aria-label="Full screen (F)" title="Full screen (F)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <!-- the Tempo and Cue panels: open from their buttons, closed by them again, Esc or a tap elsewhere -->
+    <div id="tempoRow" class="pop tempo" role="group" aria-label="Tempo" hidden><span>Tempo</span><output id="tempoOut"></output><small id="tempoBpm"></small><button id="tempoZero" class="chip" aria-label="Tempo back to 0" title="Back to 0">0</button><button id="tempoLock" class="chip" aria-pressed="true" title="Key lock: the key stays the same when the tempo changes">Key lock</button><input type="range" id="tempo" min="-80" max="80" step="1" value="0" aria-label="Tempo" aria-describedby="tempoOut" title="Double-click: back to 0"><i class="pop-scale" aria-hidden="true"><b>−8 %</b><b>0</b><b>+8 %</b></i></div>
+    <div id="cueBar" class="pop cuebar" role="group" aria-label="Cue points, loop and trim" hidden><span>Cue points, loop and trim</span><button id="cueStart" class="chip" title="The song starts here from now on">Set start here</button><button id="cueEnd" class="chip" title="The song ends here from now on: the next one (or the crossfade) comes here">Set end here</button><button id="cueAdd" class="chip" title="A mark on the seek bar; tap it to jump back here">Add cue</button><button id="cueLoop" class="chip" title="Tap at the loop's start (A), then at its end (B); then it turns the loop off and on">Loop A</button><button id="cueLoopX" class="chip icon" aria-label="Remove the loop" title="Remove the loop" hidden>×</button><button id="cueReset" class="chip" title="Remove this song's start, end, cue points and loop">Reset</button></div>
+  </div>
+  <div id="levels" class="pb-levels">
+    <div id="vol" class="vol">
+      <button id="volMute" class="chip icon" aria-label="Mute" title="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4z"/><path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M18.6 5.4a9.5 9.5 0 0 1 0 13.2"/><path class="mx" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      <input type="range" id="volume" min="0" max="100" aria-label="Volume">
+    </div>
+    <!-- the one set of ambience controls; app.js (placeAmb) moves it where Settings › Ambience says -->
+    <div id="amb" class="amb">
+      <button id="ambOpen" class="ambname" title="Ambience sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ambIco"/></svg><span>Ambience</span><b id="ambName">None</b></button>
+      <input type="range" id="ambLevel" min="0" max="100" aria-label="Ambience volume">
+      <button id="ambTog" class="switch" role="switch" aria-checked="false" aria-label="Ambience"></button>
+    </div>
   </div>
 </footer>
+<!-- Settings › Player bar › Hidden: brings the player up over the app, and shows what's playing -->
+<button id="barFab" class="barfab" aria-label="Show the player" title="Show the player" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18v-7M12 18V6M18 18v-4"/></svg><span id="fabName"></span></button>
 
+<div id="dockPrev" class="dropprev dockprev" hidden><span></span></div>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <div id="setSheet" class="sheet" hidden>
@@ -619,9 +1363,54 @@
       <ul class="rows">
         <li><button id="setTheme" class="rowbtn"><i id="setSw" class="sw" aria-hidden="true"></i><span>Theme</span><small id="setThemeName"></small></button></li>
       </ul>
+      <h3>Size</h3>
+      <ul class="rows">
+        <li class="rowsw" data-z="z"><span><b>Zoom</b><small>Makes everything bigger or smaller, on this device.</small></span><div class="zctl"><button data-d="-1" aria-label="Smaller">−</button><output></output><button data-d="1" aria-label="Bigger">+</button></div></li>
+        <li><button id="zMore" class="rowbtn" aria-expanded="false"><span>Adjust each part</span><small id="zMoreV"></small></button></li>
+        <li class="rowsw zpart" data-z="z-list" hidden><span><b>Songs and playlists</b></span><div class="zctl"><button data-d="-1" aria-label="Smaller songs and playlists">−</button><output></output><button data-d="1" aria-label="Bigger songs and playlists">+</button></div></li>
+        <li class="rowsw zpart" data-z="z-bar" hidden><span><b>Player bar</b><small>The song, Play, the waveform, volume and ambience.</small></span><div class="zctl"><button data-d="-1" aria-label="Smaller player bar">−</button><output></output><button data-d="1" aria-label="Bigger player bar">+</button></div></li>
+        <li class="rowsw zpart" data-z="z-panel" hidden><span><b>Panels</b><small>Like this one: settings, EQ, song details.</small></span><div class="zctl"><button data-d="-1" aria-label="Smaller panels">−</button><output></output><button data-d="1" aria-label="Bigger panels">+</button></div></li>
+        <li class="rowsw zpart" hidden><span><small>Each part's size is on top of Zoom.</small></span><button id="zReset" class="chip">Reset sizes</button></li>
+      </ul>
+      <h3>Player bar</h3>
+      <ul class="rows">
+        <li class="rowsw stack"><span><b>Show it as</b><small id="setBarHint"></small></span>
+          <div id="barSeg" class="seg" role="group" aria-label="Player bar"><button data-v="full">Full</button><button data-v="compact">Compact</button><button data-v="hidden">Hidden</button></div></li>
+        <li id="barPlaceRow" class="rowsw stack"><span><b>Where it sits</b><small>Across the window, below the songs or under the title. On a phone it's always at the bottom.</small></span>
+          <div id="barPlaceSeg" class="seg" role="group" aria-label="Where the player bar sits"><button data-v="bottom">At the bottom</button><button data-v="top">At the top</button></div></li>
+        <li class="rowsw"><span><b>Layout</b><small id="layHint">On a wide screen, drag the borders between the songs, the second pane and the player to resize them, and drag a pane or the player by its grip (or the second pane by its tabs) to move it. Double-click a border to put it back. Full screen's cover, lyrics and playlist work the same way.</small></span><button id="layReset" class="chip">Reset layout</button></li>
+      </ul>
+      <h3>Library</h3>
+      <ul class="rows">
+        <li><button id="histOpen" class="rowbtn"><span>Listening history</span><small>What you played, day by day; also Most played and Top rated</small></button></li>
+        <li><button id="dupOpen" class="rowbtn"><span>Find duplicates</span><small>The same song more than once, across all playlists</small></button></li>
+      </ul>
+      <h3>Playback</h3>
+      <ul class="rows">
+        <li class="rowsw"><span><b>Crossfade</b><small id="mixHint">The end of a song fades out as the next one fades in, over this many seconds.</small></span><div id="mixLen" class="zctl"><button data-d="-1" aria-label="Shorter crossfade">−</button><output id="mixLenOut"></output><button data-d="1" aria-label="Longer crossfade">+</button></div></li>
+        <li id="mixSkipRow" class="rowsw"><span><b>Fade on Next and Back</b><small>A short fade when you skip, too.</small></span><button id="mixSkip" class="switch" role="switch" aria-checked="true" aria-label="Fade on Next and Back"></button></li>
+        <li class="rowsw"><span><b>Auto-mix</b><small>The next song starts where this one really ends: silence at the end and the start, and the quiet tail of a fade-out, are skipped. Each song is listened to once for this. With a known tempo the fade lasts whole bars.</small></span><button id="mixAuto" class="switch" role="switch" aria-checked="false" aria-label="Auto-mix"></button></li>
+        <li class="rowsw"><span><b>Gapless albums</b><small>Songs of one album, played in its order, follow each other with no gap and no fade, as on the record. Everything else still crossfades.</small></span><button id="gapOn" class="switch" role="switch" aria-checked="true" aria-label="Gapless albums"></button></li>
+        <li class="rowsw"><span><b>Keep playing when the playlist ends</b><small>Instead of starting the playlist over, a radio from its last song carries on with songs that fit, from all your playlists. They show in Up next a few songs ahead.</small></span><button id="radioEnd" class="switch" role="switch" aria-checked="false" aria-label="Keep playing when the playlist ends"></button></li>
+      </ul>
+      <h3>DJ mode</h3>
+      <ul class="rows">
+        <li class="rowsw"><span><b>Headphones</b><small id="djHpNote">Pre-listen: a deck with its headphones button on plays here too, whatever the crossfader says. Use a second output, such as a USB headset or a second sound card.</small></span></li>
+        <li id="djSinkRow" class="rowsw"><select id="djSink" aria-label="Headphones output"><option value="">Off</option></select><button id="djFind" class="chip">Find headphones</button></li>
+      </ul>
+      <h3>Ambience</h3>
+      <ul class="rows">
+        <li><button id="setAmb" class="rowbtn"><span>Ambience sounds</span><small id="setAmbName"></small></button></li>
+        <li class="rowsw stack"><span><b>In the player bar</b><small id="setAmbHint"></small></span>
+          <div id="ambBarSeg" class="seg" role="group" aria-label="Ambience in the player bar"><button data-v="full">Full</button><button data-v="compact">Compact</button><button data-v="hidden">Hidden</button></div></li>
+        <li id="ambPlaceRow" class="rowsw stack"><span><b>Where the compact one sits</b><small>Its own column beside the songs needs a wide screen. On a phone it stays in the player bar.</small></span>
+          <div id="ambPlaceSeg" class="seg" role="group" aria-label="Where the compact ambience sits"><button data-v="under">In the player bar</button><button data-v="side">Own column</button></div></li>
+      </ul>
       <h3>Songs</h3>
       <ul class="rows">
         <li class="rowsw"><span><b>Show song details</b><small>Artist, album, format and bitrate from each file, under every song and in the player. Tap the song playing for everything its file says about it.</small></span><button id="setInfo" class="switch" role="switch" aria-checked="false" aria-label="Show song details"></button></li>
+        <li class="rowsw"><span><b>Show tempo and key</b><small>Each song’s BPM and key (as a Camelot code, e.g. 8A = A minor) next to its name. From the file’s tags if it has them, else heard from the song. Tap them to correct them.</small></span><button id="setBk" class="switch" role="switch" aria-checked="false" aria-label="Show tempo and key"></button></li>
+        <li class="rowsw"><span><b>Waveform on the seek bar</b><small>The song’s loud and quiet parts drawn behind the position slider, in the player and on the DJ decks. Worked out once per song while it plays, then kept.</small></span><button id="setWave" class="switch" role="switch" aria-checked="true" aria-label="Waveform on the seek bar"></button></li>
       </ul>
       <h3>Lyrics</h3>
       <ul class="rows">
@@ -648,7 +1437,11 @@
       <div id="songArt" class="art"></div>
       <div class="songname"><b id="songTitle"></b><span id="songBy"></span><small id="songAudio"></small></div>
     </div>
+    <div id="songStars" class="stars" role="group" aria-label="Rating"></div>
+    <div class="acts qacts"><button id="songNext" class="chip">Play next</button><button id="songQueue" class="chip">Add to queue</button><button id="songRadio" class="chip" title="Radio from this song: keeps playing songs that fit after it" aria-label="Radio from this song">Radio</button></div>
+    <div id="songDj" class="acts" hidden><button class="chip" data-deck="0">Load to Deck A</button><button class="chip" data-deck="1">Load to Deck B</button></div>
     <p id="songMsg" class="note"></p>
+    <div id="songCue"></div>
     <div id="songFacts"></div>
   </section>
 </div>
@@ -676,9 +1469,16 @@
       <h2>Equalizer</h2>
       <span class="acts"><button id="eqTog" class="switch" role="switch" aria-checked="false" aria-label="Equalizer"></button><button class="chip" data-close>Done</button></span>
     </div>
-    <canvas id="eqCurve"></canvas>
+    <div class="eqgraph">
+      <canvas id="eqCurve" aria-hidden="true"></canvas>
+      <div id="eqBands" role="group" aria-label="Bands: drag up or down, tap twice for 0"></div>
+    </div>
+    <div id="eqVals" aria-hidden="true"></div>
     <div id="eqPresets" class="presets"></div>
-    <div id="eqBands"></div>
+    <form id="eqSaveForm" hidden><input id="eqName" class="field" maxlength="24" placeholder="Name this preset" aria-label="Preset name" autocomplete="off"><button class="chip act" type="submit">Save</button><button id="eqSaveX" class="chip" type="button">Cancel</button></form>
+    <div class="eqlevel"><label for="eqPre">Preamp</label><input id="eqPre" type="range" min="-12" max="6" step="1"><output id="eqPreOut" for="eqPre"></output></div>
+    <div class="eqopts"><button id="eqAuto" class="chip" aria-pressed="true">Prevent clipping</button><button id="eqHold" class="chip" aria-pressed="false">Hold to compare</button></div>
+    <p id="eqNote" class="eqnote" aria-live="polite"></p>
   </section>
 </div>
 
@@ -693,6 +1493,7 @@
       <button id="newDrop" class="pick" hidden>Drop files or folders<small>Several folders at once, from different places</small></button>
       <button id="newList" class="pick">Open a playlist file<small>.m3u or .m3u8, using the songs already on this device</small></button>
       <button id="newSort" class="pick">By vibe or genre<small>From the songs already on this device</small></button>
+      <button id="newSmart" class="pick">Smart playlist<small>Rules pick the songs (vibe, genre, BPM, key, plays…), and it keeps itself up to date</small></button>
     </div>
   </section>
 </div>
@@ -750,9 +1551,30 @@
     <textarea id="infoNote" class="field" rows="4" maxlength="2000" aria-label="Description"
               placeholder="Write a bit about this playlist: the mood, when it's for, what's in it…"></textarea>
     <div class="chips each">
+      <button id="infoRules" class="chip" hidden>Edit rules</button>
+      <button id="infoEnergy" class="chip">Energy curve</button>
       <button id="infoExport" class="chip">Export</button>
+      <button id="infoRec" class="chip" title="The whole playlist as one audio file, with its crossfades, EQ and tempo">Record a mix</button>
       <button id="infoDelete" class="chip danger">Delete</button>
     </div>
+  </section>
+</div>
+
+<div id="recSheet" class="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <section class="panel" role="dialog" aria-label="Record a mix">
+    <div class="grab"></div>
+    <div class="head"><h2>Record a mix</h2><button class="chip" data-close>Done</button></div>
+    <p id="recFor" class="sub"></p>
+    <div id="recHow" class="seg" role="group" aria-label="Song order" hidden><button data-v="list">Playlist order</button><button data-v="now">As it’s playing</button></div>
+    <ul class="rows">
+      <li id="recEqRow" class="rowsw"><span><b>Equalizer</b><small id="recEqTxt"></small></span><button id="recEq" data-k="eq" class="switch" role="switch" aria-checked="true" aria-label="Equalizer in the mix"></button></li>
+      <li id="recTempoRow" class="rowsw"><span><b>Tempo</b><small id="recTempoTxt"></small></span><button id="recTempo" data-k="tempo" class="switch" role="switch" aria-checked="true" aria-label="Tempo in the mix"></button></li>
+      <li id="recAmbRow" class="rowsw"><span><b>Ambience</b><small id="recAmbTxt"></small></span><button id="recAmb" data-k="amb" class="switch" role="switch" aria-checked="false" aria-label="Ambience in the mix"></button></li>
+    </ul>
+    <p id="recNote" class="note"></p>
+    <progress id="recBar" max="1" value="0" hidden></progress>
+    <div class="chips each"><button id="recGo" class="chip act">Record</button><button id="recSave" class="chip act" hidden></button></div>
   </section>
 </div>
 
@@ -775,10 +1597,45 @@
     <div class="grab"></div>
     <div class="head"><h2 id="vibeTitle"></h2><span class="acts"><button id="vibeMore" class="chip">Details</button><button class="chip" data-close>Done</button></span></div>
     <p id="vibeInfo" class="sub"></p>
+    <div id="vibeStars" class="stars" role="group" aria-label="Rating"></div>
+    <div class="acts qacts"><button id="vibeNext" class="chip">Play next</button><button id="vibeQueue" class="chip">Add to queue</button><button id="vibeRadio" class="chip" title="Radio from this song: keeps playing songs that fit after it" aria-label="Radio from this song">Radio</button></div>
     <h3>Vibe</h3>
     <div id="vibeChips" class="chips"></div>
     <p id="vibeNote" class="note"></p>
     <button id="vibeAdd" class="pick small" hidden></button>
+    <h3>Tempo and key</h3>
+    <div class="bkedit">
+      <label for="vbBpm">BPM</label>
+      <span class="bkrow"><input id="vbBpm" type="number" inputmode="decimal" min="40" max="250" step="0.1" placeholder="?"><button id="vbHalf" class="chip" title="Half the tempo" aria-label="Half the tempo">÷2</button><button id="vbDouble" class="chip" title="Double the tempo" aria-label="Double the tempo">×2</button><button id="vbTap" class="chip" title="Tap along with the beat, four times or more">Tap</button></span>
+      <label for="vbKey">Key</label>
+      <span class="bkrow"><select id="vbKey"></select></span>
+    </div>
+    <p id="vbNote" class="note"></p>
+    <button id="vbReset" class="chip" hidden>Clear what I set</button>
+  </section>
+</div>
+
+<div id="energySheet" class="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <section class="panel" role="dialog" aria-label="Energy curve">
+    <div class="grab"></div>
+    <div class="head"><h2>Energy curve</h2><button class="chip" data-close>Cancel</button></div>
+    <p id="ecFor" class="sub"></p>
+    <div id="ecShapes" class="chips each"></div>
+    <svg id="ecSvg" class="ecsvg" role="img" aria-label="Energy of each song in the new order"></svg>
+    <p id="ecNote" class="note"></p>
+    <div class="chips each"><button id="ecApply" class="chip act">Put in this order</button></div>
+  </section>
+</div>
+
+<div id="mixSheet" class="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <section class="panel" role="dialog" aria-label="Mixes well next">
+    <div class="grab"></div>
+    <div class="head"><h2>Mixes well next</h2><button class="chip" data-close>Done</button></div>
+    <p id="mixFor" class="sub"></p>
+    <ul id="mixList" class="mixlist"></ul>
+    <p id="mixNote" class="note"></p>
   </section>
 </div>
 
@@ -809,6 +1666,55 @@
     <p class="sub">Paste the words. Lines with times in front, like <b>[01:23.45]</b> (the LRC format), light up as the song plays.</p>
     <textarea id="lyrText" class="field" rows="14" aria-label="Lyrics" spellcheck="false"></textarea>
     <div class="chips each"><button id="lyrDel" class="chip danger">Remove lyrics</button></div>
+  </section>
+</div>
+
+<div id="qSheet" class="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <section class="panel" role="dialog" aria-label="Up next">
+    <div class="grab"></div>
+    <div class="head"><h2>Up next</h2><span class="acts"><button id="qClear" class="chip" hidden>Clear</button><button class="chip" data-close>Done</button></span></div>
+    <div class="qradio" hidden></div>
+    <ul id="qList" class="qlist"></ul>
+    <p id="qNote" class="note"></p>
+  </section>
+</div>
+
+<div id="srchSheet" class="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <section class="panel" role="dialog" aria-label="Search">
+    <div class="grab"></div>
+    <div class="head"><input id="srchQ" class="field" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Search all songs" aria-label="Search all songs"><button class="chip" data-close>Done</button></div>
+    <div id="libViews" class="chips libviews" role="group" aria-label="Library"><button class="chip" data-v="albums" aria-pressed="false">Albums</button><button class="chip" data-v="artists" aria-pressed="false">Artists</button><button class="chip" data-v="most" aria-pressed="false">Most played</button><button class="chip" data-v="added" aria-pressed="false">Recently added</button><button class="chip" data-v="played" aria-pressed="false">Recently played</button><button class="chip" data-v="rated" aria-pressed="false">Top rated</button><button class="chip" data-v="hist" aria-pressed="false">History</button></div>
+    <p id="srchNote" class="note"></p>
+    <button id="histClear" class="chip histclear" hidden>Clear history</button>
+    <ul id="srchList" class="qlist srch"></ul>
+  </section>
+</div>
+
+<div id="smartSheet" class="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <section class="panel" role="dialog" aria-label="Smart playlist">
+    <div class="grab"></div>
+    <div class="head"><h2 id="smHead">New smart playlist</h2><span class="acts"><button class="chip" data-close>Cancel</button><button id="smSave" class="chip act">Make it</button></span></div>
+    <input id="smName" class="field" maxlength="40" autocomplete="off" placeholder="Name" aria-label="Name">
+    <div class="smmatch">Songs that match <span id="smMatch" class="seg" role="group" aria-label="Match"><button data-m="all" aria-pressed="true">all</button><button data-m="any" aria-pressed="false">any</button></span> of these rules:</div>
+    <div id="smRules"></div>
+    <button id="smAdd" class="chip">+ Add rule</button>
+    <div class="smrow smfoot"><label for="smSort">Sort by</label><select id="smSort"></select><label for="smLimit">Limit</label><input id="smLimit" class="field" type="number" inputmode="numeric" min="0" placeholder="no limit"><span class="smu">songs</span></div>
+    <p id="smCount" class="note"></p>
+    <p class="note fine">It picks from all your other playlists, and again whenever songs are added, listened to (vibe, tempo, key) or played. Plays count after 30 s.</p>
+  </section>
+</div>
+
+<div id="dupSheet" class="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <section class="panel" role="dialog" aria-label="Duplicates">
+    <div class="grab"></div>
+    <div class="head"><h2>Duplicates</h2><button class="chip" data-close>Done</button></div>
+    <p id="dupNote" class="sub"></p>
+    <ul id="dupList" class="duplist"></ul>
+    <p class="note fine">Likely duplicates: the same title and artist with lengths within 2 seconds, or files with exactly the same bytes. Keeping one puts it in place of the others in every playlist and in Up next, adds up their plays, and removes the other copies from this app. Files on your disk are never touched.</p>
   </section>
 </div>
 
